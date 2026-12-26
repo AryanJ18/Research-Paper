@@ -1,0 +1,35 @@
+on:
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and Push Versioned Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          # Tags the image with BOTH 'latest' (for Render) and the specific Git commit (for your history)
+          tags: |
+            aryanj18/traffix:latest
+            aryanj18/traffix:${{ github.sha }}
+          # Uses caching just like your friend's pipeline for faster builds
+          cache-from: type=registry,ref=aryanj18/traffix:buildcache
+          cache-to: type=registry,ref=aryanj18/traffix:buildcache,mode=max
+
+      - name: Trigger Render Deployment
+        run: curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
